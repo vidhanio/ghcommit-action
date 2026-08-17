@@ -31,16 +31,54 @@ inputs:
 outputs:
   commit-url:
     description: The URL of the created commit.
+    value: ${{ steps.commit.outputs.commit-url }}
   commit-hash:
     description: The hash of the created commit.
+    value: ${{ steps.commit.outputs.commit-hash }}
 
 runs:
-  using: "docker"
-  image: "Dockerfile"
-  args:
-    - ${{ inputs.commit_message }}
-    - ${{ inputs.repo }}
-    - ${{ inputs.branch }}
-    - ${{ inputs.empty }}
-    - ${{ inputs.file_pattern }}
-    - ${{ inputs.repository }}
+  using: "composite"
+  steps:
+    - name: Download ghcommit binary
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        # Version of the ghcommit binary to use. To bump, update GHCOMMIT_VERSION
+        # and the matching sha256 for each architecture from the release's
+        # checksums.txt: https://github.com/planetscale/ghcommit/releases/download/${GHCOMMIT_VERSION}/checksums.txt
+        GHCOMMIT_VERSION="v0.1.78"
+
+        case "${{ runner.arch }}" in
+          X64)
+            ARCH="amd64"
+            GHCOMMIT_SHA256="97b1db204e334a9cc90c7b1d522cc3a9dca8c7b4ca1837862f1e8b77de04807e"
+            ;;
+          ARM64)
+            ARCH="arm64"
+            GHCOMMIT_SHA256="89c65744607a5c8a7785d4b04b41c70c778c14724fadcac2f2b3a4829c55b208"
+            ;;
+          *)
+            echo "::error::Unsupported runner architecture: ${{ runner.arch }} (expected X64 or ARM64)" >&2
+            exit 1
+            ;;
+        esac
+
+        mkdir -p "${RUNNER_TEMP}/ghcommit"
+        curl -fsSLo "${RUNNER_TEMP}/ghcommit/ghcommit" \
+          "https://github.com/planetscale/ghcommit/releases/download/${GHCOMMIT_VERSION}/ghcommit_linux_${ARCH}"
+        echo "${GHCOMMIT_SHA256}  ${RUNNER_TEMP}/ghcommit/ghcommit" | sha256sum -c -
+        chmod +x "${RUNNER_TEMP}/ghcommit/ghcommit"
+
+    - name: Commit changes
+      id: commit
+      shell: bash
+      run: |
+        export PATH="${RUNNER_TEMP}/ghcommit:${PATH}"
+        "${{ github.action_path }}/entrypoint.sh" \
+          "${{ inputs.commit_message }}" \
+          "${{ inputs.repo }}" \
+          "${{ inputs.branch }}" \
+          "${{ inputs.empty }}" \
+          "${{ inputs.file_pattern }}" \
+          "${{ inputs.repository }}"

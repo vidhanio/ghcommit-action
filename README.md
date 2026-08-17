@@ -13,8 +13,11 @@ parameters over time and PRs providing similar functionality will be considered.
 
 ## Usage
 
-The plugin is currently implemented as a Docker style plugin. It must be run on
-a Linux host, eg: `ubuntu-latest`.
+The action is implemented as a composite action, so it runs directly on the
+runner without Docker. It must be run on a Linux host, eg: `ubuntu-latest` (both
+`amd64` and `arm64` runners are supported). The [`ghcommit`](https://github.com/planetscale/ghcommit)
+binary is downloaded from its GitHub releases and verified against a pinned sha256
+checksum on each run.
 
 ```yaml
 name: fmt
